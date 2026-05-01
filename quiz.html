@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tech-Scholar | CSE Quiz Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-secondary: #12121a;
+            --fg: #e8e8ed;
+            --muted: #6b6b7a;
+            --accent: #00d4aa;
+            --accent-dim: #00a888;
+            --card: rgba(18, 18, 26, 0.8);
+            --border: rgba(255, 255, 255, 0.08);
+            --danger: #ff4757;
+            --warning: #ffa502;
+            --success: #2ed573;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            overflow-x: hidden;
+            cursor: none;
+        }
+        @media (max-width: 768px) { body { cursor: auto; } }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Custom Cursor */
+        #cursor-dot {
+            position: fixed; width: 8px; height: 8px; background: var(--accent);
+            border-radius: 50%; pointer-events: none; z-index: 99999;
+            transition: transform 0.1s ease; mix-blend-mode: difference;
+        }
+        #cursor-ring {
+            position: fixed; width: 40px; height: 40px; border: 1.5px solid var(--accent);
+            border-radius: 50%; pointer-events: none; z-index: 99998;
+            transition: width 0.3s ease, height 0.3s ease, border-color 0.3s ease, transform 0.15s ease;
+            opacity: 0.5;
+        }
+        #cursor-ring.hovering { width: 60px; height: 60px; border-color: var(--accent); opacity: 0.8; }
+        #cursor-ring.clicking { transform: scale(0.8); }
+        @media (max-width: 768px) { #cursor-dot, #cursor-ring { display: none; } }
+
+        /* Particle Canvas */
+        #particle-canvas {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        }
+
+        /* Background Effects */
+        .bg-grid {
+            position: fixed; inset: 0;
+            background-image: linear-gradient(rgba(0, 212, 170, 0.03) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(0, 212, 170, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none; z-index: 0;
+        }
+        .bg-glow {
+            position: fixed; width: 600px; height: 600px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 212, 170, 0.12) 0%, transparent 70%);
+            filter: blur(100px); pointer-events: none; z-index: 0;
+        }
+        .glow-1 { top: -200px; left: -200px; animation: float 20s ease-in-out infinite; }
+        .glow-2 { bottom: -200px; right: -200px; animation: float 25s ease-in-out infinite reverse; }
+        .glow-3 { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 400px; height: 400px; background: radial-gradient(circle, rgba(255, 71, 87, 0.06) 0%, transparent 70%); animation: float 30s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(40px, -30px); } 66% { transform: translate(-20px, 40px); } }
+
+        /* Page transitions */
+        .page { display: none; opacity: 0; transform: translateY(30px); position: relative; z-index: 1; }
+        .page.active { display: block; animation: pageEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .page.exiting { display: block; animation: pageExit 0.3s cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+        @keyframes pageEnter { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pageExit { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-20px); } }
+
+        /* Staggered children reveal */
+        .stagger-children > * {
+            opacity: 0; transform: translateY(25px);
+        }
+        .page.active .stagger-children > * {
+            animation: staggerIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .page.active .stagger-children > *:nth-child(1) { animation-delay: 0.05s; }
+        .page.active .stagger-children > *:nth-child(2) { animation-delay: 0.1s; }
+        .page.active .stagger-children > *:nth-child(3) { animation-delay: 0.15s; }
+        .page.active .stagger-children > *:nth-child(4) { animation-delay: 0.2s; }
+        .page.active .stagger-children > *:nth-child(5) { animation-delay: 0.25s; }
+        .page.active .stagger-children > *:nth-child(6) { animation-delay: 0.3s; }
+        .page.active .stagger-children > *:nth-child(7) { animation-delay: 0.35s; }
+        .page.active .stagger-children > *:nth-child(8) { animation-delay: 0.4s; }
+        .page.active .stagger-children > *:nth-child(9) { animation-delay: 0.45s; }
+        .page.active .stagger-children > *:nth-child(10) { animation-delay: 0.5s; }
+        @keyframes staggerIn { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Scroll reveal */
+        .scroll-reveal { opacity: 0; transform: translateY(40px); transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+        .scroll-reveal.revealed { opacity: 1; transform: translateY(0); }
+
+        /* Cards */
+        .card { background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(20px); border-radius: 16px; transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease; }
+
+        /* 3D Tilt Card */
+        .tilt-card { transform-style: preserve-3d; transition: transform 0.1s ease-out; }
+        .tilt-card .tilt-inner { transform: translateZ(20px); }
+        .tilt-card::after {
+            content: ''; position: absolute; inset: 0; border-radius: 16px;
+            background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(0, 212, 170, 0.15), transparent 60%);
+            opacity: 0; transition: opacity 0.3s ease; pointer-events: none;
+        }
+        .tilt-card:hover::after { opacity: 1; }
+
+        /* Buttons with Ripple */
+        .btn {
+            padding: 12px 24px; border-radius: 10px; font-weight: 600; font-size: 14px;
+            cursor: none; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            border: none; display: inline-flex; align-items: center; justify-content: center;
+            gap: 8px; position: relative; overflow: hidden;
+        }
+        @media (max-width: 768px) { .btn { cursor: pointer; } }
+        .btn-primary { background: var(--accent); color: var(--bg); }
+        .btn-primary:hover { background: var(--accent-dim); transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0, 212, 170, 0.35); }
+        .btn-primary:active { transform: translateY(-1px); }
+        .btn-secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: rgba(255, 255, 255, 0.05); border-color: var(--accent); transform: translateY(-2px); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #ff6b7a; transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255, 71, 87, 0.3); }
+        .btn .ripple {
+            position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.3);
+            transform: scale(0); animation: ripple 0.6s linear; pointer-events: none;
+        }
+        @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+        /* Input fields */
+        .input-field {
+            width: 100%; padding: 14px 16px; background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border); border-radius: 10px; color: var(--fg);
+            font-family: inherit; font-size: 15px; transition: all 0.3s ease;
+        }
+        .input-field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 212, 170, 0.1), 0 0 20px rgba(0, 212, 170, 0.05); background: rgba(0, 212, 170, 0.02); }
+        .input-field::placeholder { color: var(--muted); }
+
+        /* Timer */
+        .timer-ring { transform: rotate(-90deg); filter: drop-shadow(0 0 6px rgba(0, 212, 170, 0.3)); }
+        .timer-ring circle { transition: stroke-dashoffset 1s linear; }
+        .timer-danger .timer-ring { filter: drop-shadow(0 0 10px rgba(255, 71, 87, 0.5)); }
+
+        /* Progress bar */
+        .progress-bar { height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #00ffcc); transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 0 10px rgba(0, 212, 170, 0.3); }
+
+        /* Streak fire */
+        .streak-fire { animation: fireGlow 1.5s ease-in-out infinite alternate; }
+        @keyframes fireGlow { from { filter: drop-shadow(0 0 3px #ffa502); transform: scale(1); } to { filter: drop-shadow(0 0 8px #ff6b00); transform: scale(1.15); } }
+
+        /* Quiz Options */
+        .quiz-option {
+            padding: 16px 20px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border);
+            border-radius: 12px; cursor: none; transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            text-align: left; width: 100%; position: relative; overflow: hidden;
+        }
+        @media (max-width: 768px) { .quiz-option { cursor: pointer; } }
+        .quiz-option::before {
+            content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+            background: var(--accent); transition: width 0.3s ease; border-radius: 12px 0 0 12px;
+        }
+        .quiz-option:hover { background: rgba(0, 212, 170, 0.05); border-color: rgba(0, 212, 170, 0.3); transform: translateX(4px); }
+        .quiz-option:hover::before { width: 3px; }
+        .quiz-option.selected { background: rgba(0, 212, 170, 0.08); border-color: var(--accent); transform: translateX(8px); }
+        .quiz-option.selected::before { width: 4px; }
+        .quiz-option.correct { background: rgba(46, 213, 115, 0.12); border-color: var(--success); animation: correctPulse 0.5s ease; }
+        .quiz-option.correct::before { width: 4px; background: var(--success); }
+        .quiz-option.wrong { background: rgba(255, 71, 87, 0.12); border-color: var(--danger); animation: shake 0.4s ease; }
+        .quiz-option.wrong::before { width: 4px; background: var(--danger); }
+        .quiz-option.disabled { pointer-events: none; }
+        @keyframes correctPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+        /* Question card transition */
+        .question-enter { animation: questionSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes questionSlideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(12px);
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+            opacity: 0; visibility: hidden; transition: all 0.35s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content { transform: scale(0.85) translateY(20px); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .modal-overlay.active .modal-content { transform: scale(1) translateY(0); }
+
+        /* Badges */
+        .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-beginner { background: rgba(46, 213, 115, 0.15); color: var(--success); }
+        .badge-intermediate { background: rgba(255, 165, 2, 0.15); color: var(--warning); }
+        .badge-advanced { background: rgba(255, 71, 87, 0.15); color: var(--danger); }
+
+        /* Toast */
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast {
+            background: var(--bg-secondary); border-left: 4px solid var(--accent); padding: 16px 20px;
+            border-radius: 8px; color: white; min-width: 300px; max-width: 400px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6); transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); display: flex; align-items: center; gap: 12px;
+        }
+        .toast.show { transform: translateX(0); }
+        .toast.success { border-color: var(--success); }
+        .toast.error { border-color: var(--danger); }
+        .toast.info { border-color: var(--accent); }
+        .toast-icon { font-size: 20px; flex-shrink: 0; }
+
+        /* Confetti Canvas */
+        #confetti-canvas { position: fixed; inset: 0; z-index: 9998; pointer-events: none; }
+
+        /* Typewriter cursor */
+        .typewriter-cursor { display: inline-block; width: 3px; height: 1em; background: var(--accent); margin-left: 4px; animation: blink 0.7s step-end infinite; vertical-align: text-bottom; }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        /* Score Counter */
+        .score-reveal { animation: scoreIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes scoreIn { from { opacity: 0; transform: scale(0.5) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+        /* Floating badges on results */
+        .result-badge { animation: floatBadge 3s ease-in-out infinite; }
+        @keyframes floatBadge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+        /* Glow border effect for focus */
+        .glow-border:focus-within { box-shadow: 0 0 0 1px var(--accent), 0 0 20px rgba(0, 212, 170, 0.1); }
+
+        /* Subject card hover glow */
+        .subject-glow { position: absolute; inset: -1px; border-radius: 16px; opacity: 0; transition: opacity 0.4s ease; z-index: -1; }
+        .tilt-card:hover .subject-glow { opacity: 1; }
+
+        /* Keyboard hint */
+        .key-hint {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 4px; font-size: 11px; font-family: 'JetBrains Mono', monospace;
+            color: var(--muted); flex-shrink: 0;
+        }
+
+        /* Smooth toggles */
+        .toggle-track { transition: background 0.3s ease; }
+        .toggle-thumb { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* Stat counter glow */
+        .stat-glow { text-shadow: 0 0 20px currentColor; }
+
+        @media (max-width: 768px) { .hero-title { font-size: 2.5rem !important; } }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Custom Cursor -->
+    <div id="cursor-dot"></div>
+    <div id="cursor-ring"></div>
+
+    <!-- Canvases -->
+    <canvas id="particle-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Background Effects -->
+    <div class="bg-grid"></div>
+    <div class="bg-glow glow-1"></div>
+    <div class="bg-glow glow-2"></div>
+    <div class="bg-glow glow-3"></div>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- Exit Confirmation Modal -->
+    <div id="exit-modal" class="modal-overlay" onclick="if(event.target===this)closeExitModal()">
+        <div class="modal-content card p-8 max-w-sm w-full mx-4 text-center">
+            <div class="w-16 h-16 rounded-full bg-[rgba(255,71,87,0.1)] flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-[#ff4757]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="text-xl font-bold mb-2">Exit Quiz?</h3>
+            <p class="text-[#6b6b7a] mb-6">Your progress will be lost. This action cannot be undone.</p>
+            <div class="flex gap-3">
+                <button onclick="closeExitModal()" class="btn btn-secondary flex-1">Continue Quiz</button>
+                <button onclick="confirmExitQuiz()" class="btn btn-danger flex-1">Exit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== LANDING PAGE ===================== -->
+    <div id="page-landing" class="page active min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[#00d4aa] to-[#00a888] flex items-center justify-center shadow-lg shadow-[rgba(0,212,170,0.2)]">
+                        <svg class="w-6 h-6 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                    </div>
+                    <span class="text-xl font-bold">Tech-Scholar</span>
+                </div>
+                <button onclick="showPage('page-login')" class="btn btn-primary interactive">
+                    Get Started
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                </button>
+            </div>
+        </nav>
+
+        <main class="pt-32 px-6 pb-20">
+            <div class="max-w-7xl mx-auto stagger-children">
+                <div class="text-center mb-16">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[rgba(0,212,170,0.1)] border border-[rgba(0,212,170,0.2)] mb-6">
+                        <span class="w-2 h-2 rounded-full bg-[#00d4aa] animate-pulse"></span>
+                        <span class="text-sm font-mono text-[#00d4aa]">CSE Quiz Platform</span>
+                    </div>
+                    <h1 class="hero-title text-5xl md:text-7xl font-bold mb-6 leading-tight">
+                        <span id="typewriter-line1"></span><br>
+                        <span id="typewriter-line2" class="text-[#00d4aa]"></span>
+                    </h1>
+                    <p class="text-xl text-[#6b6b7a] max-w-2xl mx-auto mb-10">
+                        Challenge yourself with curated questions across core CSE subjects.
+                        Track your progress, maintain streaks, and level up your knowledge.
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                        <button onclick="showPage('page-login')" class="btn btn-primary text-lg px-8 py-4 interactive">Start Learning</button>
+                        <button onclick="smoothScrollTo('features')" class="btn btn-secondary text-lg px-8 py-4 interactive">Explore Features</button>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-20">
+                    <div class="card p-6 text-center scroll-reveal"><div class="text-3xl font-bold text-[#00d4aa] mb-1 stat-glow counter" data-target="500">0</div><div class="text-sm text-[#6b6b7a]">Questions</div></div>
+                    <div class="card p-6 text-center scroll-reveal"><div class="text-3xl font-bold text-[#00d4aa] mb-1 stat-glow counter" data-target="5">0</div><div class="text-sm text-[#6b6b7a]">Core Subjects</div></div>
+                    <div class="card p-6 text-center scroll-reveal"><div class="text-3xl font-bold text-[#00d4aa] mb-1 stat-glow counter" data-target="3">0</div><div class="text-sm text-[#6b6b7a]">Difficulty Levels</div></div>
+                    <div class="card p-6 text-center scroll-reveal"><div class="text-3xl font-bold text-[#00d4aa] mb-1 stat-glow"><span class="counter" data-target="15">0</span>s</div><div class="text-sm text-[#6b6b7a]">Per Question</div></div>
+                </div>
+
+                <!-- Features Section -->
+                <div id="features" class="mb-20">
+                    <h2 class="text-3xl font-bold text-center mb-12 scroll-reveal">Platform Features</h2>
+                    <div class="grid md:grid-cols-3 gap-6 stagger-children">
+                        <div class="card p-8 scroll-reveal tilt-card relative interactive">
+                            <div class="subject-glow" style="background: linear-gradient(135deg, rgba(0,212,170,0.15), transparent 60%);"></div>
+                            <div class="tilt-inner">
+                                <div class="w-12 h-12 rounded-lg bg-[rgba(0,212,170,0.1)] flex items-center justify-center mb-4"><svg class="w-6 h-6 text-[#00d4aa]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+                                <h3 class="text-xl font-semibold mb-2">Timed Challenges</h3>
+                                <p class="text-[#6b6b7a]">15 seconds per question to test your quick thinking and deep knowledge.</p>
+                            </div>
+                        </div>
+                        <div class="card p-8 scroll-reveal tilt-card relative interactive">
+                            <div class="subject-glow" style="background: linear-gradient(135deg, rgba(255,165,2,0.15), transparent 60%);"></div>
+                            <div class="tilt-inner">
+                                <div class="w-12 h-12 rounded-lg bg-[rgba(255,165,2,0.1)] flex items-center justify-center mb-4"><svg class="w-6 h-6 text-[#ffa502]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg></div>
+                                <h3 class="text-xl font-semibold mb-2">Streak System</h3>
+                                <p class="text-[#6b6b7a]">Build daily streaks to stay motivated and track your consistency.</p>
+                            </div>
+                        </div>
+                        <div class="card p-8 scroll-reveal tilt-card relative interactive">
+                            <div class="subject-glow" style="background: linear-gradient(135deg, rgba(46,213,115,0.15), transparent 60%);"></div>
+                            <div class="tilt-inner">
+                                <div class="w-12 h-12 rounded-lg bg-[rgba(46,213,115,0.1)] flex items-center justify-center mb-4"><svg class="w-6 h-6 text-[#2ed573]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg></div>
+                                <h3 class="text-xl font-semibold mb-2">Multiple Levels</h3>
+                                <p class="text-[#6b6b7a]">Beginner to Advanced difficulty paths for every skill level.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== LOGIN/SIGNUP PAGE ===================== -->
+    <div id="page-login" class="page min-h-screen flex items-center justify-center px-6 py-20">
+        <div class="w-full max-w-md stagger-children">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#00d4aa] to-[#00a888] flex items-center justify-center mx-auto mb-4 shadow-lg shadow-[rgba(0,212,170,0.3)]" style="animation: float 6s ease-in-out infinite;">
+                    <svg class="w-8 h-8 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                </div>
+                <h1 id="auth-title" class="text-3xl font-bold mb-2">Welcome Back</h1>
+                <p id="auth-subtitle" class="text-[#6b6b7a]">Sign in to continue your learning journey</p>
+            </div>
+
+            <div class="card p-8 glow-border">
+                <div class="flex mb-6 bg-[rgba(255,255,255,0.03)] rounded-lg p-1">
+                    <button id="btn-user-login" onclick="setLoginType('user')" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 bg-[#00d4aa] text-black interactive">Student Login</button>
+                    <button id="btn-admin-login" onclick="setLoginType('admin')" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 text-[#6b6b7a] interactive">Admin Login</button>
+                </div>
+                <form id="auth-form" onsubmit="handleAuth(event)">
+                    <div id="signup-name-field" class="mb-4 hidden" style="animation: staggerIn 0.3s ease forwards;">
+                        <label class="block text-sm font-medium mb-2">Full Name</label>
+                        <input type="text" id="auth-name" class="input-field interactive" placeholder="John Doe">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium mb-2">Email</label>
+                        <input type="email" id="auth-email" class="input-field interactive" placeholder="student@example.com" required>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium mb-2">Password</label>
+                        <input type="password" id="auth-password" class="input-field interactive" placeholder="Enter your password" required>
+                        <p id="admin-hint" class="text-xs text-[#6b6b7a] mt-2 hidden">Hint: The admin password is admin_12</p>
+                    </div>
+                    <button type="submit" id="auth-submit-btn" class="btn btn-primary w-full justify-center text-base py-4 interactive">
+                        <span id="auth-btn-text">Sign In</span>
+                        <svg id="auth-btn-spinner" class="w-5 h-5 animate-spin hidden" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                    </button>
+                </form>
+                <div class="mt-6 text-center border-t border-[rgba(255,255,255,0.05)] pt-4">
+                    <p id="toggle-auth-text" class="text-sm text-[#6b6b7a]">
+                        Don't have an account? <span onclick="toggleAuthMode()" class="text-[#00d4aa] cursor-pointer hover:underline font-semibold interactive">Create Account</span>
+                    </p>
+                </div>
+                <div class="mt-4 text-center">
+                    <button onclick="showPage('page-landing')" class="text-xs text-[#6b6b7a] hover:text-white transition-colors interactive">Back to Home</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== USER DASHBOARD ===================== -->
+    <div id="page-user-dashboard" class="page min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 bg-[rgba(10,10,15,0.9)] backdrop-blur-lg border-b border-[rgba(255,255,255,0.05)]">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[#00d4aa] to-[#00a888] flex items-center justify-center"><svg class="w-6 h-6 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg></div>
+                    <span class="text-xl font-bold">Tech-Scholar</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="streak-badge" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-[rgba(255,165,2,0.1)] border border-[rgba(255,165,2,0.2)] interactive">
+                        <svg class="w-5 h-5 text-[#ffa502] streak-fire" fill="currentColor" viewBox="0 0 24 24"><path d="M12 23c-3.866 0-7-3.134-7-7 0-2.577 1.398-4.823 3.472-6.028.168-.099.358-.148.549-.148.319 0 .632.127.864.371.322.339.396.842.185 1.263-.495.987-.782 2.095-.782 3.27 0 1.933 1.567 3.5 3.5 3.5s3.5-1.567 3.5-3.5c0-1.175-.287-2.283-.782-3.27-.211-.421-.137-.924.185-1.263.232-.244.545-.371.864-.371.191 0 .381.049.549.148C17.602 11.177 19 13.423 19 16c0 3.866-3.134 7-7 7z"/></svg>
+                        <span id="user-streak" class="font-bold text-[#ffa502]">0</span>
+                        <span class="text-sm text-[#ffa502] hidden sm:inline">day streak</span>
+                    </div>
+                    <button onclick="showPage('page-settings')" class="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.05)] transition-colors interactive" aria-label="Settings"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg></button>
+                    <button onclick="handleLogout()" class="btn btn-secondary text-sm py-2 interactive">Logout</button>
+                </div>
+            </div>
+        </nav>
+        <main class="pt-28 px-6 pb-20">
+            <div class="max-w-7xl mx-auto stagger-children">
+                <div class="mb-10">
+                    <h1 class="text-3xl font-bold mb-2">Welcome back, <span id="user-name" class="text-[#00d4aa]">Learner</span></h1>
+                    <p class="text-[#6b6b7a]">Ready to challenge yourself today? Pick a subject to continue.</p>
+                </div>
+                <div id="reminder-banner" class="card p-4 mb-8 border-l-4 border-l-[#00d4aa] hidden">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <svg class="w-5 h-5 text-[#00d4aa] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                            <span class="text-sm">Don't forget to complete your daily quiz to maintain your streak!</span>
+                        </div>
+                        <button onclick="dismissReminder()" class="text-[#6b6b7a] hover:text-white transition-colors interactive p-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+                    </div>
+                </div>
+                <h2 class="text-xl font-semibold mb-6">Choose a Subject</h2>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10" id="subjects-grid"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== ADMIN DASHBOARD ===================== -->
+    <div id="page-admin-dashboard" class="page min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 bg-[rgba(10,10,15,0.9)] backdrop-blur-lg border-b border-[rgba(255,255,255,0.05)]">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[#ff4757] to-[#ff6b7a] flex items-center justify-center"><svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg></div>
+                    <div><span class="text-xl font-bold">Tech-Scholar</span><span class="ml-2 text-xs px-2 py-1 rounded bg-[rgba(255,71,87,0.2)] text-[#ff4757]">ADMIN</span></div>
+                </div>
+                <button onclick="handleLogout()" class="btn btn-secondary text-sm py-2 interactive">Logout</button>
+            </div>
+        </nav>
+        <main class="pt-28 px-6 pb-20 max-w-7xl mx-auto stagger-children">
+            <h1 class="text-3xl font-bold mb-6">Admin Dashboard</h1>
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="card p-6">
+                    <h3 class="font-semibold mb-4 text-xl">Quick Actions</h3>
+                    <div class="space-y-3">
+                        <button class="btn btn-primary w-full justify-center interactive" onclick="showToast('Feature coming soon', 'info')">Add New Question</button>
+                        <button class="btn btn-secondary w-full justify-center interactive" onclick="showToast('Feature coming soon', 'info')">Manage Users</button>
+                    </div>
+                </div>
+                <div class="card p-6">
+                    <h3 class="font-semibold mb-4 text-xl">System Stats</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-[rgba(255,255,255,0.03)] p-4 rounded-lg text-center"><div class="text-2xl font-bold text-[#00d4aa] stat-glow" id="admin-total-users">0</div><div class="text-xs text-[#6b6b7a]">Total Users</div></div>
+                        <div class="bg-[rgba(255,255,255,0.03)] p-4 rounded-lg text-center"><div class="text-2xl font-bold text-[#ffa502] stat-glow" id="admin-active-streaks">0</div><div class="text-xs text-[#6b6b7a]">Active Streaks</div></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== SETTINGS PAGE ===================== -->
+    <div id="page-settings" class="page min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 bg-[rgba(10,10,15,0.9)] backdrop-blur-lg border-b border-[rgba(255,255,255,0.05)]">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <button onclick="showPage('page-user-dashboard')" class="flex items-center gap-2 text-[#6b6b7a] hover:text-white transition-colors interactive"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg> Back</button>
+                <span class="text-xl font-bold">Settings</span>
+                <div class="w-20"></div>
+            </div>
+        </nav>
+        <main class="pt-28 px-6 pb-20 max-w-2xl mx-auto stagger-children">
+            <h1 class="text-3xl font-bold mb-8">App Settings</h1>
+            <div class="card p-6 mb-6">
+                <h2 class="font-semibold mb-4">Profile</h2>
+                <div class="space-y-4">
+                    <div><label class="block text-sm font-medium mb-2">Display Name</label><input type="text" id="settings-name" class="input-field" disabled></div>
+                    <div><label class="block text-sm font-medium mb-2">Email</label><input type="email" id="settings-email" class="input-field" disabled></div>
+                </div>
+            </div>
+            <div class="card p-6 mb-6">
+                <h2 class="font-semibold mb-4">Preferences</h2>
+                <div class="space-y-5">
+                    <div class="flex items-center justify-between">
+                        <div><span class="font-medium">Daily Reminder</span><p class="text-xs text-[#6b6b7a] mt-1">Get reminded to complete your daily quiz</p></div>
+                        <label class="relative inline-flex items-center cursor-pointer interactive">
+                            <input type="checkbox" id="setting-reminder" class="sr-only peer" onchange="updateSettings()">
+                            <div class="toggle-track w-11 h-6 bg-[rgba(255,255,255,0.1)] rounded-full peer peer-checked:bg-[#00d4aa]"><div class="toggle-thumb absolute top-[2px] left-[2px] bg-white w-5 h-5 rounded-full peer-checked:translate-x-5"></div></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <div><span class="font-medium">Notifications</span><p class="text-xs text-[#6b6b7a] mt-1">Receive quiz completion notifications</p></div>
+                        <label class="relative inline-flex items-center cursor-pointer interactive">
+                            <input type="checkbox" id="setting-notifications" class="sr-only peer" onchange="updateSettings()">
+                            <div class="toggle-track w-11 h-6 bg-[rgba(255,255,255,0.1)] rounded-full peer peer-checked:bg-[#00d4aa]"><div class="toggle-thumb absolute top-[2px] left-[2px] bg-white w-5 h-5 rounded-full peer-checked:translate-x-5"></div></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <div><span class="font-medium">Sound Effects</span><p class="text-xs text-[#6b6b7a] mt-1">Play sounds for correct/wrong answers</p></div>
+                        <label class="relative inline-flex items-center cursor-pointer interactive">
+                            <input type="checkbox" id="setting-sound" class="sr-only peer" onchange="updateSettings()">
+                            <div class="toggle-track w-11 h-6 bg-[rgba(255,255,255,0.1)] rounded-full peer peer-checked:bg-[#00d4aa]"><div class="toggle-thumb absolute top-[2px] left-[2px] bg-white w-5 h-5 rounded-full peer-checked:translate-x-5"></div></div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== SUBJECT SELECT ===================== -->
+    <div id="page-subject-quiz" class="page min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 bg-[rgba(10,10,15,0.9)] backdrop-blur-lg border-b border-[rgba(255,255,255,0.05)]">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <button onclick="showPage('page-user-dashboard')" class="flex items-center gap-2 text-[#6b6b7a] hover:text-white transition-colors interactive"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg> Back</button>
+                <span class="text-xl font-bold">Select Difficulty</span>
+                <div class="w-20"></div>
+            </div>
+        </nav>
+        <main class="pt-28 px-6 pb-20 max-w-4xl mx-auto text-center stagger-children">
+            <div class="w-20 h-20 rounded-2xl bg-[rgba(0,212,170,0.1)] flex items-center justify-center mx-auto mb-6 text-4xl" id="subject-icon-display"></div>
+            <h1 class="text-3xl font-bold mb-2" id="selected-subject-name">Data Structures</h1>
+            <p class="text-[#6b6b7a] mb-10">Choose your difficulty level to begin</p>
+            <div class="grid md:grid-cols-3 gap-6">
+                <button onclick="startQuiz('beginner')" class="card p-8 hover:border-[#2ed573] transition-all interactive tilt-card relative group">
+                    <div class="subject-glow" style="background: linear-gradient(135deg, rgba(46,213,115,0.2), transparent 60%);"></div>
+                    <div class="tilt-inner"><h3 class="text-xl font-semibold mb-2">Beginner</h3><span class="badge badge-beginner">10 Questions</span><p class="text-xs text-[#6b6b7a] mt-3">Fundamental concepts and basic questions</p></div>
+                </button>
+                <button onclick="startQuiz('intermediate')" class="card p-8 hover:border-[#ffa502] transition-all interactive tilt-card relative group">
+                    <div class="subject-glow" style="background: linear-gradient(135deg, rgba(255,165,2,0.2), transparent 60%);"></div>
+                    <div class="tilt-inner"><h3 class="text-xl font-semibold mb-2">Intermediate</h3><span class="badge badge-intermediate">10 Questions</span><p class="text-xs text-[#6b6b7a] mt-3">Deeper understanding and problem-solving</p></div>
+                </button>
+                <button onclick="startQuiz('advanced')" class="card p-8 hover:border-[#ff4757] transition-all interactive tilt-card relative group">
+                    <div class="subject-glow" style="background: linear-gradient(135deg, rgba(255,71,87,0.2), transparent 60%);"></div>
+                    <div class="tilt-inner"><h3 class="text-xl font-semibold mb-2">Advanced</h3><span class="badge badge-advanced">10 Questions</span><p class="text-xs text-[#6b6b7a] mt-3">Expert-level challenges and edge cases</p></div>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== QUIZ PAGE ===================== -->
+    <div id="page-quiz" class="page min-h-screen">
+        <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 bg-[rgba(10,10,15,0.95)] backdrop-blur-lg border-b border-[rgba(255,255,255,0.05)]">
+            <div class="max-w-4xl mx-auto flex items-center justify-between">
+                <button onclick="openExitModal()" class="text-[#ff4757] font-medium hover:text-[#ff6b7a] transition-colors interactive flex items-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg> Exit</button>
+                <div class="flex items-center gap-4">
+                    <span id="quiz-subject" class="text-sm font-mono text-[#00d4aa]">Subject</span>
+                    <span id="quiz-level" class="badge badge-beginner">Level</span>
+                </div>
+            </div>
+        </nav>
+        <main class="pt-28 px-6 pb-20 max-w-3xl mx-auto">
+            <div class="flex items-center justify-between mb-8">
+                <div id="timer-container" class="relative w-20 h-20">
+                    <svg class="timer-ring w-20 h-20" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/><circle id="timer-circle" cx="32" cy="32" r="28" fill="none" stroke="#00d4aa" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="0" stroke-linecap="round"/></svg>
+                    <div class="absolute inset-0 flex items-center justify-center"><span id="timer-text" class="text-2xl font-bold font-mono">15</span></div>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-[#6b6b7a]">Question</p>
+                    <p class="font-semibold text-lg"><span id="current-question">1</span> / <span id="total-questions">10</span></p>
+                </div>
+            </div>
+            <div class="progress-bar mb-8"><div id="quiz-progress" class="progress-fill" style="width: 10%"></div></div>
+            <div id="question-card" class="card p-8 mb-6">
+                <p id="question-text" class="text-xl font-medium leading-relaxed"></p>
+            </div>
+            <div id="quiz-options" class="space-y-3 mb-8"></div>
+            <div class="flex justify-between items-center">
+                <button id="btn-prev" onclick="prevQuestion()" class="btn btn-secondary interactive" disabled>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg> Previous
+                </button>
+                <div class="flex items-center gap-2 text-xs text-[#6b6b7a]">
+                    <span class="key-hint">A</span><span class="key-hint">B</span><span class="key-hint">C</span><span class="key-hint">D</span>
+                    <span class="ml-1">to answer</span>
+                </div>
+                <button id="btn-next" onclick="nextQuestion()" class="btn btn-primary interactive">
+                    Next <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- ===================== RESULTS PAGE ===================== -->
+    <div id="page-results" class="page min-h-screen flex items-center justify-center px-6 py-20">
+        <div class="max-w-lg w-full stagger-children">
+            <div class="card p-10 text-center relative overflow-hidden">
+                <!-- Decorative gradient overlay -->
+                <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#00d4aa] via-[#ffa502] to-[#ff4757]"></div>
+
+                <div id="results-icon" class="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 text-5xl result-badge">🎉</div>
+                <h1 id="results-title" class="text-3xl font-bold mb-2">Quiz Complete!</h1>
+                <p id="results-subtitle" class="text-[#6b6b7a] mb-8">Here's how you performed</p>
+
+                <div class="grid grid-cols-3 gap-4 mb-8">
+                    <div class="bg-[rgba(255,255,255,0.03)] rounded-lg p-4 score-reveal" style="animation-delay: 0.2s;">
+                        <div id="result-score" class="text-2xl font-bold text-[#00d4aa] stat-glow">0/10</div>
+                        <div class="text-xs text-[#6b6b7a] mt-1">Score</div>
+                    </div>
+                    <div class="bg-[rgba(255,255,255,0.03)] rounded-lg p-4 score-reveal" style="animation-delay: 0.35s;">
+                        <div id="result-percentage" class="text-2xl font-bold text-[#2ed573] stat-glow">0%</div>
+                        <div class="text-xs text-[#6b6b7a] mt-1">Accuracy</div>
+                    </div>
+                    <div class="bg-[rgba(255,255,255,0.03)] rounded-lg p-4 score-reveal" style="animation-delay: 0.5s;">
+                        <div id="result-time" class="text-2xl font-bold text-[#ffa502] stat-glow">0:00</div>
+                        <div class="text-xs text-[#6b6b7a] mt-1">Time</div>
+                    </div>
+                </div>
+
+                <div id="streak-update" class="bg-[rgba(255,165,2,0.1)] border border-[rgba(255,165,2,0.2)] rounded-lg p-4 mb-8 result-badge" style="animation-delay: 0.6s;">
+                    <span class="font-semibold text-[#ffa502]">Streak extended to <span id="new-streak" class="text-xl">0</span> days!</span>
+                </div>
+
+                <div class="flex gap-4">
+                    <button onclick="showPage('page-user-dashboard')" class="btn btn-secondary flex-1 interactive">Dashboard</button>
+                    <button onclick="retakeQuiz()" class="btn btn-primary flex-1 interactive">Try Again</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ==================== CONSTANTS & DATA ====================
+    const ADMIN_PASS = 'admin_12';
+    const subjects = [
+        { id: 'ds', name: 'Data Structures', icon: '⚡', color: '#00d4aa' },
+        { id: 'algo', name: 'Algorithms', icon: '⚙', color: '#ffa502' },
+        { id: 'dbms', name: 'DBMS', icon: '🗄', color: '#2ed573' },
+        { id: 'os', name: 'Operating Systems', icon: '🌐', color: '#ff4757' },
+        { id: 'cn', name: 'Computer Networks', icon: '🔗', color: '#3742fa' }
+    ];
+
+    const questionsDB = {
+        ds: {
+            beginner: [{q:"What is the time complexity of accessing an array element by index?",options:["O(1)","O(n)","O(log n)","O(n^2)"],answer:0},{q:"Which data structure uses LIFO principle?",options:["Queue","Stack","Linked List","Tree"],answer:1},{q:"What is the maximum number of children in a binary tree node?",options:["1","2","3","Unlimited"],answer:1},{q:"Which of these is NOT a linear data structure?",options:["Array","Stack","Tree","Queue"],answer:2},{q:"Space complexity of a singly linked list with n nodes?",options:["O(1)","O(n)","O(n^2)","O(log n)"],answer:1},{q:"The remove operation in a Stack is called?",options:["Push","Pop","Peek","Enqueue"],answer:1},{q:"The index of the first element in a 0-based array is?",options:["1","0","-1","Language Dependent"],answer:1},{q:"Which data structure is best suited for implementing recursion?",options:["Queue","Stack","Array","Graph"],answer:1},{q:"FIFO stands for?",options:["First In First Out","Fast In Fast Out","Final In Final Out","None of these"],answer:0},{q:"A linked list node typically contains?",options:["Only data","Only pointer","Data and pointer(s)","Neither"],answer:2}],
+            intermediate: [{q:"Time complexity of searching in a balanced BST?",options:["O(1)","O(n)","O(log n)","O(n log n)"],answer:2},{q:"Which traversal gives elements in sorted order in a BST?",options:["Preorder","Inorder","Postorder","Level order"],answer:1},{q:"Worst case time complexity of Quick Sort?",options:["O(n)","O(n log n)","O(n^2)","O(log n)"],answer:2},{q:"When two keys hash to the same index, it is called?",options:["Error","Collision","Overflow","Rehashing"],answer:1},{q:"Time to insert at the head of a linked list?",options:["O(1)","O(n)","O(log n)","O(n^2)"],answer:0},{q:"Which of these is a self-balancing BST?",options:["Binary Tree","AVL Tree","B-Tree","Both B and C"],answer:3},{q:"Maximum height of a BST with n nodes?",options:["n","log n","n/2","2n"],answer:0},{q:"The root of a min-heap always contains?",options:["Maximum element","Minimum element","Median element","Random element"],answer:1},{q:"Time complexity to build a heap from an array?",options:["O(n)","O(n log n)","O(log n)","O(n^2)"],answer:0},{q:"Open addressing with linked lists at each index is called?",options:["Linear Probing","Chaining","Quadratic Probing","Double Hashing"],answer:1}],
+            advanced: [{q:"Amortized time per operation in a Splay Tree?",options:["O(1)","O(log n)","O(n)","O(n log n)"],answer:1},{q:"In a B+ tree, data pointers are stored in?",options:["Root nodes","Internal nodes","Leaf nodes","All nodes"],answer:2},{q:"Time to find the Kth smallest element in a BST?",options:["O(1)","O(k)","O(n)","O(log n)"],answer:1},{q:"The undo operation in text editors uses which data structure?",options:["Queue","Stack","Tree","Graph"],answer:1},{q:"Space complexity of a Trie with n nodes and max word length m?",options:["O(n)","O(m)","O(n*m)","O(n+m)"],answer:2},{q:"Maximum number of rotations for a single insert in a Red-Black tree?",options:["1","2","3","O(log n)"],answer:1},{q:"Union-Find with path compression and union by rank?",options:["O(n)","O(log n)","O(α(n))","O(1)"],answer:2},{q:"Which is NOT a valid application of a Deque?",options:["Undo-Redo operations","Palindrome checking","Sliding Window Maximum","Expression Evaluation"],answer:0},{q:"Minimum number of stacks required to implement a queue?",options:["1","2","3","4"],answer:1},{q:"Fibonacci heap decrease-key operation cost?",options:["O(1) amortized","O(log n)","O(n)","O(log log n)"],answer:0}]
+        },
+        algo: {
+            beginner: [{q:"Which sorting algorithm has the best average case time?",options:["Bubble Sort","Selection Sort","Merge Sort","Insertion Sort"],answer:2},{q:"Time complexity of linear search?",options:["O(1)","O(n)","O(log n)","O(n^2)"],answer:1},{q:"Best algorithm for shortest path in an unweighted graph?",options:["Dijkstra","BFS","DFS","Bellman-Ford"],answer:1},{q:"Best case time complexity of Bubble Sort?",options:["O(n)","O(n^2)","O(log n)","O(1)"],answer:0},{q:"Which paradigm does Merge Sort follow?",options:["Brute Force","Insertion","Divide and Conquer","Selection"],answer:2},{q:"Dynamic Programming stores?",options:["Current state only","Previous results","Future predictions","Random values"],answer:1},{q:"Binary search requires the array to be?",options:["Unsorted","Sorted","A graph","A tree"],answer:1},{q:"Time complexity of binary search?",options:["O(1)","O(n)","O(log n)","O(n log n)"],answer:2},{q:"Which sorting algorithm is NOT stable?",options:["Merge Sort","Insertion Sort","Quick Sort","Bubble Sort"],answer:2},{q:"Greedy algorithms make decisions based on?",options:["Future states","Local optimal choice","Global optimal","Random choice"],answer:1}],
+            intermediate: [{q:"Dijkstra's algorithm with binary heap complexity?",options:["O(V^2)","O((V+E) log V)","O(E log V)","O(V log E)"],answer:1},{q:"Kadane's algorithm is used for?",options:["Shortest path","Maximum subarray sum","Sorting","Graph traversal"],answer:1},{q:"Space complexity of Merge Sort?",options:["O(1)","O(n)","O(log n)","O(n^2)"],answer:1},{q:"Which algorithm is used for pattern matching?",options:["Dijkstra","KMP","Prim's","Kruskal's"],answer:1},{q:"Floyd-Warshall algorithm time complexity?",options:["O(V^2)","O(V^3)","O(E log V)","O(V*E)"],answer:1},{q:"In Huffman coding, higher frequency characters get?",options:["Longer codes","Shorter codes","Same length codes","No code"],answer:1},{q:"Which algorithm finds a Minimum Spanning Tree?",options:["Dijkstra","Bellman-Ford","Prim's","Floyd-Warshall"],answer:2},{q:"Best case time complexity of Quick Sort?",options:["O(n)","O(n log n)","O(n^2)","O(log n)"],answer:1},{q:"Activity Selection problem is solved by which approach?",options:["DP","Greedy","Backtracking","Branch and Bound"],answer:1},{q:"Longest Common Subsequence time complexity?",options:["O(n)","O(n*m)","O(n^2)","O(m^2)"],answer:1}],
+            advanced: [{q:"Ford-Fulkerson algorithm time complexity?",options:["O(E * max_flow)","O(V*E)","O(V^2*E)","O(E^2)"],answer:0},{q:"Wildcard pattern matching can be solved using?",options:["KMP","Rabin-Karp","Boyer-Moore","Bitap / DP"],answer:3},{q:"Amortized cost of incrementing a binary counter?",options:["O(1)","O(log n)","O(n)","O(n^2)"],answer:0},{q:"The Travelling Salesman Problem is classified as?",options:["P","NP-Complete","NP-Hard only","Undecidable"],answer:1},{q:"Z-algorithm for pattern matching complexity?",options:["O(n*m)","O(n+m)","O(n log n)","O(m log n)"],answer:1},{q:"Aho-Corasick algorithm uses which data structure?",options:["Trie","Suffix Tree","Segment Tree","Fenwick Tree"],answer:0},{q:"Bellman-Ford algorithm space complexity?",options:["O(1)","O(V)","O(E)","O(V+E)"],answer:1},{q:"Number of multiplications in Strassen's matrix multiplication for 2x2?",options:["8","7","6","4"],answer:1},{q:"Edmonds-Karp algorithm time complexity?",options:["O(V*E^2)","O(V^2*E)","O(E*f)","O(V^3)"],answer:0},{q:"Which algorithm uses augmenting paths?",options:["Prim's","Kruskal's","Ford-Fulkerson","Dijkstra"],answer:2}]
+        },
+        dbms: {
+            beginner:[{q:"DBMS stands for?",options:["Database Management System","Data Backup Management System","Database Manipulation System","Data Base Management Service"],answer:0},{q:"Which is NOT a type of DBMS?",options:["Relational","Hierarchical","Network","Sequential"],answer:3},{q:"A Primary Key is?",options:["A unique identifier","A foreign reference","An index","A backup copy"],answer:0},{q:"The standard query language for databases is?",options:["HTML","SQL","Python","Java"],answer:1},{q:"SQL stands for?",options:["Structured Query Language","Simple Query Language","Standard Query Language","System Query Language"],answer:0},{q:"Which SQL command retrieves data?",options:["GET","SELECT","RETRIEVE","FETCH"],answer:1},{q:"A Foreign Key is?",options:["Primary key of another table","Secondary index","Unique constraint","Not Null constraint"],answer:0},{q:"Atomic values in a relation is a property of?",options:["1NF","2NF","3NF","BCNF"],answer:0},{q:"A Tuple in a database table refers to?",options:["A column","A row","The entire table","The schema"],answer:1},{q:"Which JOIN returns all rows from both tables?",options:["INNER JOIN","LEFT JOIN","RIGHT JOIN","FULL OUTER JOIN"],answer:3}],
+            intermediate:[{q:"Purpose of GROUP BY clause?",options:["Sort results","Group rows with same values","Filter rows","Join tables"],answer:1},{q:"Which normal form removes transitive dependency?",options:["1NF","2NF","3NF","4NF"],answer:2},{q:"Deadlock in DBMS occurs due to?",options:["Query timeout","Circular wait","Connection failure","Memory error"],answer:1},{q:"Which JOIN returns only matching rows?",options:["INNER JOIN","OUTER JOIN","CROSS JOIN","SELF JOIN"],answer:0},{q:"ACID properties refer to?",options:["A type of database","Transaction properties","Query language","Constraint type"],answer:1},{q:"A View in SQL is?",options:["A physical table","A virtual table","An index","A constraint"],answer:1},{q:"Which command removes all rows without logging?",options:["DELETE","DROP","TRUNCATE","REMOVE"],answer:2},{q:"The purpose of an Index is?",options:["Store data","Speed up queries","Backup data","Enforce constraints"],answer:1},{q:"A Candidate Key is?",options:["The chosen primary key","A potential primary key","A foreign key","An alternate name"],answer:1},{q:"Which isolation level prevents dirty reads?",options:["Read Uncommitted","Read Committed","Repeatable Read","Serializable"],answer:1}],
+            advanced:[{q:"The phantom read problem occurs when?",options:["Uncommitted data is read","Same query returns different rows","New rows appear in repeated reads","Updates are lost"],answer:2},{q:"Which protocol ensures conflict serializability?",options:["Timestamp ordering","Two-Phase Locking","Validation-based","Multiversion"],answer:1},{q:"A Materialized View differs from a regular view because?",options:["It is virtual","It stores the result physically","It is temporary","It is a backup"],answer:1},{q:"Which JOIN produces the most rows?",options:["INNER JOIN","CROSS JOIN","LEFT JOIN","NATURAL JOIN"],answer:1},{q:"Purpose of CHECKPOINT in recovery?",options:["Create backup","Reduce recovery time","Log transactions","Acquire locks"],answer:1},{q:"Star schema is an example of?",options:["Normalized schema","Denormalized schema","Network schema","Hierarchical schema"],answer:1},{q:"Query optimization in DBMS typically uses?",options:["Bubble Sort","Dynamic Programming","Linear Search","Binary Search"],answer:1},{q:"A Distributed Database is stored across?",options:["Single site","Multiple sites","Backup only","Temporary storage"],answer:1},{q:"B-tree node search time complexity?",options:["O(1)","O(log n)","O(n)","O(n log n)"],answer:1},{q:"Horizontal partitioning splits data based on?",options:["Rows based on a key","Columns","Range of values","Hash only"],answer:0}]
+        },
+        os: {
+            beginner:[{q:"An Operating System is classified as?",options:["Application software","System software","Hardware","Middleware"],answer:1},{q:"Which of these is NOT an Operating System?",options:["Windows","Linux","Oracle","macOS"],answer:2},{q:"A Process is defined as?",options:["Program in execution","Stored program","Input data","Output device"],answer:0},{q:"RAM is used for?",options:["Long term storage","Short term storage","Processing only","I/O operations"],answer:1},{q:"Multitasking refers to?",options:["Multiple users","Multiple processes concurrently","Multiple CPUs","Multiple disks"],answer:1},{q:"Which is a non-preemptive scheduling algorithm?",options:["Round Robin","SJF","Preemptive Priority","SRTF"],answer:1},{q:"A Thread is also known as?",options:["Heavyweight process","Lightweight process","System call","Interrupt handler"],answer:1},{q:"Deadlock occurs when?",options:["Process completes","Circular wait exists","Process terminates","Normal execution"],answer:1},{q:"Virtual memory is a?",options:["Physical RAM only","Memory management technique","Cache memory","Register file"],answer:1},{q:"Context switching involves?",options:["Changing CPU state","Terminating process","Memory allocation","Disk scheduling"],answer:0}],
+            intermediate:[{q:"Banker's Algorithm is used for?",options:["CPU scheduling","Deadlock avoidance","Memory management","File management"],answer:1},{q:"Belady's Anomaly occurs in which page replacement?",options:["LRU","Optimal","FIFO","LFU"],answer:2},{q:"Thrashing occurs when?",options:["Fast execution","Excessive paging","Process creation","Memory allocation"],answer:1},{q:"A Semaphore is a?",options:["Synchronization tool","Memory unit","Process state","Scheduler"],answer:0},{q:"Working Set model is used for?",options:["CPU scheduling","Memory management","Disk scheduling","File systems"],answer:1},{q:"Which disk scheduling has maximum seek time?",options:["SCAN","C-SCAN","FCFS","SSTF"],answer:2},{q:"Race condition is a?",options:["Normal state","Synchronization error","Memory leak","Deadlock type"],answer:1},{q:"Demand paging loads pages?",options:["All at once","Only when needed","During swap","In segments"],answer:1},{q:"Key difference between Process and Thread?",options:["No difference","Threads share memory space","Processes share memory","Both share everything"],answer:1},{q:"A Zombie process is?",options:["Running process","Terminated but not reaped","Sleeping process","Blocked process"],answer:1}],
+            advanced:[{q:"Dining Philosophers problem demonstrates?",options:["Memory issue","Synchronization need","Scheduling issue","Deadlock example"],answer:3},{q:"Key difference between Mutex and Binary Semaphore?",options:["No difference","Mutex has ownership","Semaphore is faster","Mutex is binary only"],answer:1},{q:"Readers-Writers problem solution uses?",options:["Simple mutex","Semaphores","No solution exists","Simple locks"],answer:1},{q:"TLB (Translation Lookaside Buffer) is?",options:["Page table cache","Register file","Main memory","Disk cache"],answer:0},{q:"Difference between fork() and vfork()?",options:["No difference","vfork shares address space","fork is faster","vfork copies everything"],answer:1},{q:"Microkernel architecture keeps?",options:["Everything in kernel","Minimal services in kernel","No kernel","Hybrid approach"],answer:1},{q:"Purpose of an Inode in Unix?",options:["Process info","File metadata","Memory block","Device info"],answer:1},{q:"NUMA stands for?",options:["Uniform Memory Access","Non-Uniform Memory Access","No Memory Access","Network Memory Access"],answer:1},{q:"Buddy system is used for?",options:["CPU scheduling","Memory allocation","Disk scheduling","File allocation"],answer:1},{q:"Producer-Consumer problem is about?",options:["CPU scheduling","Buffer synchronization","Memory management","Disk scheduling"],answer:1}]
+        },
+        cn: {
+            beginner:[{q:"IP stands for?",options:["Internet Protocol","Internal Protocol","Provider Protocol","Interface Protocol"],answer:0},{q:"Which OSI layer handles routing?",options:["Physical","Data Link","Network","Transport"],answer:2},{q:"DNS is used for?",options:["File transfer","Domain name resolution","Email delivery","Web browsing"],answer:1},{q:"Which protocol is used for web browsing?",options:["FTP","HTTP","SMTP","SSH"],answer:1},{q:"A MAC address is a?",options:["Software address","Hardware address","Network address","Protocol address"],answer:1},{q:"How many layers does the OSI model have?",options:["4","5","6","7"],answer:3},{q:"Which device operates at the Data Link layer?",options:["Router","Hub","Switch","Repeater"],answer:2},{q:"Default HTTP port number?",options:["21","22","80","443"],answer:2},{q:"TCP stands for?",options:["Transfer Control Protocol","Transmission Control Protocol","Technical Control Protocol","Traffic Control Protocol"],answer:1},{q:"Which protocol is connectionless?",options:["TCP","UDP","HTTP","FTP"],answer:1}],
+            intermediate:[{q:"ARP is used to?",options:["Resolve domain names","Map MAC to IP","Map IP to MAC","Map ports"],answer:2},{q:"Key difference between TCP and UDP?",options:["TCP is connectionless","UDP is unreliable","TCP is reliable","No difference"],answer:2},{q:"Subnet mask is used to identify?",options:["Security level","Network portion","Broadcast address","MAC address"],answer:1},{q:"Which protocol provides secure web browsing?",options:["HTTP","HTTPS","FTP","SSH"],answer:1},{q:"NAT is primarily used for?",options:["Transport","IP address translation","Security","Encryption"],answer:1},{q:"TCP connection establishment uses?",options:["UDP handshake","Three-way handshake","DHCP","DNS query"],answer:1},{q:"Port 25 is associated with?",options:["HTTP","FTP","SMTP","DNS"],answer:2},{q:"A Firewall is used for?",options:["Hardware speedup","Software protection","Network security","Routing"],answer:2},{q:"DHCP is used to assign?",options:["Manual IP","Dynamic IP addresses","DNS names","Web pages"],answer:1},{q:"VLAN stands for?",options:["Virtual LAN","Land Area Network","Variable LAN","Very Large Area Network"],answer:0}],
+            advanced:[{q:"BGP is classified as which type of protocol?",options:["Interior Gateway","Exterior Gateway","Link State","Distance Vector"],answer:1},{q:"Hidden terminal problem occurs in?",options:["Encryption","Wireless networks","Wired routing","Bandwidth"],answer:1},{q:"Key difference between OSPF and RIP?",options:["RIP is distance vector","OSPF is link-state","RIP is faster","No difference"],answer:1},{q:"ICMP protocol is primarily used for?",options:["Data transfer","Error reporting","Routing","Encryption"],answer:1},{q:"Nagle's algorithm addresses?",options:["Routing loops","Congestion control","Error detection","Encryption"],answer:1},{q:"A Proxy server acts as?",options:["Direct connection","Intermediary","DNS resolver","Storage server"],answer:1},{q:"QoS in networking refers to?",options:["Quality Provider","Quality of Service","Quick Operations","Query Optimization"],answer:1},{q:"IPsec is used for?",options:["Routing optimization","Network layer security","Email","File transfer"],answer:1},{q:"Symmetric vs Asymmetric routing means?",options:["Same path both ways","Different paths each way","No difference","Speed difference"],answer:1},{q:"SDN stands for?",options:["Standard Network","Software Defined Networking","Virtual Network","Local Network"],answer:1}]
+        }
+    };
+
+    // ==================== STATE ====================
+    let currentUser = null;
+    let isSignupMode = false;
+    let currentSubject = null;
+    let currentLevel = null;
+    let currentQIndex = 0;
+    let userAnswers = [];
+    let quizQuestions = [];
+    let timerInterval = null;
+    let timeLeft = 15;
+    let quizStartTime = 0;
+    let answeredCurrent = false;
+    let isTransitioning = false;
+
+    // ==================== SOUND ENGINE (Web Audio API) ====================
+    const SoundEngine = {
+        ctx: null,
+        enabled: true,
+        init() {
+            try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { this.enabled = false; }
+        },
+        play(freq, type, duration, vol = 0.15) {
+            if (!this.enabled || !this.ctx || !currentUser?.settings?.sound) return;
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + duration);
+        },
+        correct() {
+            this.play(523, 'sine', 0.15, 0.12);
+            setTimeout(() => this.play(659, 'sine', 0.15, 0.12), 80);
+            setTimeout(() => this.play(784, 'sine', 0.25, 0.12), 160);
+        },
+        wrong() {
+            this.play(200, 'sawtooth', 0.3, 0.08);
+            setTimeout(() => this.play(150, 'sawtooth', 0.4, 0.06), 150);
+        },
+        tick() { this.play(800, 'sine', 0.05, 0.05); },
+        timeout() { this.play(300, 'square', 0.2, 0.06); },
+        click() { this.play(1200, 'sine', 0.04, 0.06); },
+        complete() {
+            [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.play(f, 'sine', 0.3, 0.1), i * 120));
+        }
+    };
+
+    // ==================== PARTICLE SYSTEM ====================
+    const ParticleSystem = {
+        canvas: null, ctx: null, particles: [], mouse: { x: 0, y: 0 }, running: true,
+        init() {
+            this.canvas = document.getElementById('particle-canvas');
+            this.ctx = this.canvas.getContext('2d');
+            this.resize();
+            window.addEventListener('resize', () => this.resize());
+            document.addEventListener('mousemove', (e) => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; });
+            for (let i = 0; i < 60; i++) this.particles.push(this.createParticle());
+            this.animate();
+        },
+        resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; },
+        createParticle() {
+            return {
+                x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+                vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+                radius: Math.random() * 1.5 + 0.5, alpha: Math.random() * 0.4 + 0.1
+            };
+        },
+        animate() {
+            if (!this.running) return;
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            this.particles.forEach(p => {
+                // Mouse repulsion
+                const dx = p.x - this.mouse.x, dy = p.y - this.mouse.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 120) { p.vx += (dx / dist) * 0.15; p.vy += (dy / dist) * 0.15; }
+                p.vx *= 0.99; p.vy *= 0.99;
+                p.x += p.vx; p.y += p.vy;
+                if (p.x < 0) p.x = this.canvas.width; if (p.x > this.canvas.width) p.x = 0;
+                if (p.y < 0) p.y = this.canvas.height; if (p.y > this.canvas.height) p.y = 0;
+                this.ctx.beginPath();
+                this.ctx.arc(p.x, p.y, Math.max(0.1, p.radius), 0, Math.PI * 2);
+                this.ctx.fillStyle = `rgba(0, 212, 170, ${p.alpha})`;
+                this.ctx.fill();
+            });
+            // Draw connections
+            for (let i = 0; i < this.particles.length; i++) {
+                for (let j = i + 1; j < this.particles.length; j++) {
+                    const dx = this.particles[i].x - this.particles[j].x;
+                    const dy = this.particles[i].y - this.particles[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 140) {
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(this.particles[i].x, this.particles[i].y);
+                        this.ctx.lineTo(this.particles[j].x, this.particles[j].y);
+                        this.ctx.strokeStyle = `rgba(0, 212, 170, ${0.06 * (1 - dist / 140)})`;
+                        this.ctx.lineWidth = 0.5;
+                        this.ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(() => this.animate());
+        }
+    };
+
+    // ==================== CONFETTI SYSTEM ====================
+    const Confetti = {
+        canvas: null, ctx: null, pieces: [], running: false,
+        init() {
+            this.canvas = document.getElementById('confetti-canvas');
+            this.ctx = this.canvas.getContext('2d');
+            this.resize();
+            window.addEventListener('resize', () => this.resize());
+        },
+        resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; },
+        launch(count = 120) {
+            this.pieces = [];
+            const colors = ['#00d4aa', '#ffa502', '#2ed573', '#ff4757', '#3742fa', '#ff6b81', '#ffd32a'];
+            for (let i = 0; i < count; i++) {
+                this.pieces.push({
+                    x: Math.random() * this.canvas.width,
+                    y: Math.random() * this.canvas.height - this.canvas.height,
+                    w: Math.random() * 10 + 5, h: Math.random() * 6 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: Math.random() * 3 + 2,
+                    rot: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 10,
+                    alpha: 1
+                });
+            }
+            this.running = true;
+            this.animate();
+        },
+        animate() {
+            if (!this.running) return;
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            let alive = false;
+            this.pieces.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.rot += p.rotSpeed; p.vy += 0.05;
+                if (p.y > this.canvas.height + 20) { p.alpha -= 0.02; }
+                if (p.alpha <= 0) return;
+                alive = true;
+                this.ctx.save();
+                this.ctx.translate(p.x, p.y);
+                this.ctx.rotate((p.rot * Math.PI) / 180);
+                this.ctx.globalAlpha = Math.max(0, p.alpha);
+                this.ctx.fillStyle = p.color;
+                this.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                this.ctx.restore();
+            });
+            if (alive) requestAnimationFrame(() => this.animate());
+            else { this.running = false; this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); }
+        }
+    };
+
+    // ==================== CUSTOM CURSOR ====================
+    const Cursor = {
+        dot: null, ring: null, x: 0, y: 0, ringX: 0, ringY: 0,
+        init() {
+            if (window.innerWidth <= 768) return;
+            this.dot = document.getElementById('cursor-dot');
+            this.ring = document.getElementById('cursor-ring');
+            document.addEventListener('mousemove', (e) => { this.x = e.clientX; this.y = e.clientY; this.dot.style.left = this.x - 4 + 'px'; this.dot.style.top = this.y - 4 + 'px'; });
+            document.addEventListener('mousedown', () => this.ring.classList.add('clicking'));
+            document.addEventListener('mouseup', () => this.ring.classList.remove('clicking'));
+            // Hover detection
+            document.addEventListener('mouseover', (e) => {
+                if (e.target.closest('.interactive, a, button, input, .quiz-option, .tilt-card, label')) {
+                    this.ring.classList.add('hovering');
+                } else {
+                    this.ring.classList.remove('hovering');
+                }
+            });
+            this.animate();
+        },
+        animate() {
+            this.ringX += (this.x - this.ringX) * 0.12;
+            this.ringY += (this.y - this.ringY) * 0.12;
+            if (this.ring) {
+                const size = this.ring.classList.contains('hovering') ? 60 : 40;
+                this.ring.style.left = this.ringX - size / 2 + 'px';
+                this.ring.style.top = this.ringY - size / 2 + 'px';
+            }
+            requestAnimationFrame(() => this.animate());
+        }
+    };
+
+    // ==================== 3D TILT ====================
+    function initTiltCards() {
+        document.querySelectorAll('.tilt-card').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                const rotateX = ((y - centerY) / centerY) * -6;
+                const rotateY = ((x - centerX) / centerX) * 6;
+                card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                card.style.setProperty('--mouse-x', (x / rect.width * 100) + '%');
+                card.style.setProperty('--mouse-y', (y / rect.height * 100) + '%');
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(800px) rotateX(0) rotateY(0) scale3d(1, 1, 1)';
+            });
+        });
+    }
+
+    // ==================== RIPPLE EFFECT ====================
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn');
+        if (!btn) return;
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple';
+        const rect = btn.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        ripple.style.width = ripple.style.height = size + 'px';
+        ripple.style.left = e.clientX - rect.left - size / 2 + 'px';
+        ripple.style.top = e.clientY - rect.top - size / 2 + 'px';
+        btn.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 600);
+    });
+
+    // ==================== TYPEWRITER ====================
+    function typewriter(element, text, speed = 50, callback) {
+        let i = 0;
+        element.textContent = '';
+        const cursor = document.createElement('span');
+        cursor.className = 'typewriter-cursor';
+        element.appendChild(cursor);
+        function type() {
+            if (i < text.length) {
+                cursor.before(text.charAt(i));
+                i++;
+                setTimeout(type, speed);
+            } else {
+                setTimeout(() => { cursor.remove(); if (callback) callback(); }, 600);
+            }
+        }
+        type();
+    }
+
+    // ==================== COUNTER ANIMATION ====================
+    function animateCounters() {
+        document.querySelectorAll('.counter').forEach(el => {
+            const target = parseInt(el.dataset.target);
+            if (!target || el.dataset.animated) return;
+            const duration = 1500;
+            const start = performance.now();
+            function update(now) {
+                const elapsed = now - start;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                el.textContent = Math.round(target * eased);
+                if (progress < 1) requestAnimationFrame(update);
+                else el.dataset.animated = 'true';
+            }
+            requestAnimationFrame(update);
+        });
+    }
+
+    // ==================== SCROLL REVEAL ====================
+    function initScrollReveal() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('revealed');
+                    if (entry.target.querySelector('.counter')) animateCounters();
+                }
+            });
+        }, { threshold: 0.15, rootMargin: '0px 0px -50px 0px' });
+        document.querySelectorAll('.scroll-reveal').forEach(el => observer.observe(el));
+    }
+
+    // ==================== SMOOTH SCROLL ====================
+    function smoothScrollTo(id) {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ==================== INIT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+        SoundEngine.init();
+        ParticleSystem.init();
+        Confetti.init();
+        Cursor.init();
+        initScrollReveal();
+
+        const storedUser = localStorage.getItem('currentUser');
+        if (storedUser) {
+            currentUser = JSON.parse(storedUser);
+            loadUserDataToUI();
+            if (currentUser.role === 'admin') showPage('page-admin-dashboard');
+            else showPage('page-user-dashboard');
+        } else {
+            showPage('page-landing');
+            // Start typewriter after page enters
+            setTimeout(() => {
+                typewriter(document.getElementById('typewriter-line1'), 'Master Computer Science', 60, () => {
+                    typewriter(document.getElementById('typewriter-line2'), 'One Quiz at a Time', 60);
+                });
+            }, 400);
+        }
+
+        // Keyboard shortcuts for quiz
+        document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('page-quiz').classList.contains('active')) return;
+            if (answeredCurrent) return;
+            const keyMap = { 'a': 0, 'b': 1, 'c': 2, 'd': 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+            const idx = keyMap[e.key.toLowerCase()];
+            if (idx !== undefined) selectOption(idx);
+            if (e.key === 'Enter') nextQuestion();
+        });
+    });
+
+    // Re-init tilt cards when pages change
+    const origShowPage = showPage;
+
+    // ==================== NAVIGATION ====================
+    function showPage(pageId) {
+        const currentPage = document.querySelector('.page.active');
+        if (currentPage && currentPage.id === pageId) return;
+
+        // Stop timer if leaving quiz
+        if (currentPage?.id === 'page-quiz') stopTimer();
+
+        if (currentPage) {
+            currentPage.classList.remove('active');
+            currentPage.classList.add('exiting');
+            setTimeout(() => {
+                currentPage.classList.remove('exiting');
+                currentPage.style.display = 'none';
+                activatePage(pageId);
+            }, 250);
+        } else {
+            activatePage(pageId);
+        }
+    }
+
+    function activatePage(pageId) {
+        const target = document.getElementById(pageId);
+        if (!target) return;
+        target.style.display = 'block';
+        // Force reflow
+        void target.offsetHeight;
+        target.classList.add('active');
+        window.scrollTo(0, 0);
+
+        if (pageId === 'page-user-dashboard') renderSubjects();
+        if (pageId === 'page-admin-dashboard') updateAdminStats();
+        if (pageId === 'page-landing') {
+            setTimeout(() => {
+                typewriter(document.getElementById('typewriter-line1'), 'Master Computer Science', 60, () => {
+                    typewriter(document.getElementById('typewriter-line2'), 'One Quiz at a Time', 60);
+                });
+            }, 400);
+        }
+        // Re-init tilt cards for new page content
+        setTimeout(initTiltCards, 100);
+        setTimeout(initScrollReveal, 100);
+    }
+
+    // ==================== TOAST ====================
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const icons = { success: '✓', error: '✕', info: 'ℹ' };
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.innerHTML = `<span class="toast-icon">${icons[type]}</span><span class="flex-1">${message}</span><button onclick="this.parentElement.remove()" class="text-lg leading-none opacity-50 hover:opacity-100 interactive">&times;</button>`;
+        container.appendChild(toast);
+        SoundEngine.click();
+        setTimeout(() => toast.classList.add('show'), 10);
+        setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 3500);
+    }
+
+    // ==================== AUTH ====================
+    function toggleAuthMode() {
+        isSignupMode = !isSignupMode;
+        SoundEngine.click();
+        const title = document.getElementById('auth-title');
+        const sub = document.getElementById('auth-subtitle');
+        const btn = document.getElementById('auth-btn-text');
+        const nameField = document.getElementById('signup-name-field');
+        const toggleText = document.getElementById('toggle-auth-text');
+
+        if (isSignupMode) {
+            document.getElementById('btn-user-login').click();
+            title.textContent = "Create Account";
+            sub.textContent = "Join Tech-Scholar today";
+            btn.textContent = "Create Account";
+            nameField.classList.remove('hidden');
+            toggleText.innerHTML = 'Already have an account? <span onclick="toggleAuthMode()" class="text-[#00d4aa] cursor-pointer hover:underline font-semibold interactive">Sign In</span>';
+        } else {
+            title.textContent = "Welcome Back";
+            sub.textContent = "Sign in to continue";
+            btn.textContent = "Sign In";
+            nameField.classList.add('hidden');
+            toggleText.innerHTML = 'Don\'t have an account? <span onclick="toggleAuthMode()" class="text-[#00d4aa] cursor-pointer hover:underline font-semibold interactive">Create Account</span>';
+        }
+    }
+
+    function setLoginType(type) {
+        SoundEngine.click();
+        const userBtn = document.getElementById('btn-user-login');
+        const adminBtn = document.getElementById('btn-admin-login');
+        const nameField = document.getElementById('signup-name-field');
+        const adminHint = document.getElementById('admin-hint');
+        const toggleAuth = document.getElementById('toggle-auth-text');
+
+        if (type === 'user') {
+            userBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 bg-[#00d4aa] text-black interactive';
+            adminBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 text-[#6b6b7a] interactive';
+            if (isSignupMode) nameField.classList.remove('hidden');
+            toggleAuth.classList.remove('hidden');
+            adminHint.classList.add('hidden');
+        } else {
+            adminBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 bg-[#ff4757] text-white interactive';
+            userBtn.className = 'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-300 text-[#6b6b7a] interactive';
+            if (isSignupMode) toggleAuthMode();
+            nameField.classList.add('hidden');
+            toggleAuth.classList.add('hidden');
+            adminHint.classList.remove('hidden');
+        }
+    }
+
+    function handleAuth(e) {
+        e.preventDefault();
+        const email = document.getElementById('auth-email').value.trim();
+        const pass = document.getElementById('auth-password').value;
+        const isAdmin = document.getElementById('btn-admin-login').classList.contains('bg-[#ff4757]');
+
+        // Show loading
+        document.getElementById('auth-btn-text').classList.add('hidden');
+        document.getElementById('auth-btn-spinner').classList.remove('hidden');
+
+        setTimeout(() => {
+            document.getElementById('auth-btn-text').classList.remove('hidden');
+            document.getElementById('auth-btn-spinner').classList.add('hidden');
+
+            if (isAdmin) {
+                if (pass === ADMIN_PASS) {
+                    currentUser = { name: "Administrator", email, role: 'admin' };
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    SoundEngine.correct();
+                    showToast('Admin access granted', 'success');
+                    showPage('page-admin-dashboard');
+                } else {
+                    SoundEngine.wrong();
+                    showToast('Invalid Admin Password', 'error');
+                }
+                return;
+            }
+
+            const users = JSON.parse(localStorage.getItem('ts_users') || '[]');
+
+            if (isSignupMode) {
+                const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+                if (users.find(u => u.email === email)) { SoundEngine.wrong(); showToast('Email already registered!', 'error'); return; }
+                const newUser = { name, email, pass, role: 'student', streak: 0, settings: { reminder: true, notifications: false, sound: true }, lastLogin: new Date().toDateString() };
+                users.push(newUser);
+                localStorage.setItem('ts_users', JSON.stringify(users));
+                currentUser = newUser;
+                localStorage.setItem('currentUser', JSON.stringify(newUser));
+                SoundEngine.correct();
+                showToast('Account created successfully!', 'success');
+                loadUserDataToUI();
+                showPage('page-user-dashboard');
+            } else {
+                const user = users.find(u => u.email === email && u.pass === pass);
+                if (user) {
+                    currentUser = user;
+                    const today = new Date().toDateString();
+                    if (user.lastLogin !== today) {
+                        user.streak += 1;
+                        user.lastLogin = today;
+                        const idx = users.findIndex(u => u.email === email);
+                        users[idx] = user;
+                        localStorage.setItem('ts_users', JSON.stringify(users));
+                    }
+                    localStorage.setItem('currentUser', JSON.stringify(user));
+                    SoundEngine.correct();
+                    showToast('Welcome back, ' + user.name + '!', 'success');
+                    loadUserDataToUI();
+                    showPage('page-user-dashboard');
+                } else {
+                    SoundEngine.wrong();
+                    showToast('Invalid email or password', 'error');
+                }
+            }
+        }, 600);
+    }
+
+    function handleLogout() {
+        SoundEngine.click();
+        currentUser = null;
+        localStorage.removeItem('currentUser');
+        stopTimer();
+        showPage('page-landing');
+        document.getElementById('auth-form').reset();
+    }
+
+    function loadUserDataToUI() {
+        if (!currentUser || currentUser.role === 'admin') return;
+        document.getElementById('user-name').textContent = currentUser.name;
+        document.getElementById('user-streak').textContent = currentUser.streak || 0;
+        document.getElementById('settings-name').value = currentUser.name;
+        document.getElementById('settings-email').value = currentUser.email;
+        document.getElementById('setting-reminder').checked = currentUser.settings?.reminder ?? true;
+        document.getElementById('setting-notifications').checked = currentUser.settings?.notifications ?? false;
+        document.getElementById('setting-sound').checked = currentUser.settings?.sound ?? true;
+        if (currentUser.settings?.reminder) document.getElementById('reminder-banner').classList.remove('hidden');
+        else document.getElementById('reminder-banner').classList.add('hidden');
+    }
+
+    function updateSettings() {
+        if (!currentUser) return;
+        currentUser.settings = {
+            reminder: document.getElementById('setting-reminder').checked,
+            notifications: document.getElementById('setting-notifications').checked,
+            sound: document.getElementById('setting-sound').checked
+        };
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+        if (currentUser.role === 'student') {
+            const users = JSON.parse(localStorage.getItem('ts_users') || '[]');
+            const idx = users.findIndex(u => u.email === currentUser.email);
+            if (idx !== -1) { users[idx] = currentUser; localStorage.setItem('ts_users', JSON.stringify(users)); }
+        }
+        loadUserDataToUI();
+        SoundEngine.click();
+        showToast('Settings saved', 'success');
+    }
+
+    function dismissReminder() {
+        document.getElementById('reminder-banner').style.animation = 'pageExit 0.3s ease forwards';
+        setTimeout(() => {
+            document.getElementById('reminder-banner').classList.add('hidden');
+            document.getElementById('reminder-banner').style.animation = '';
+        }, 300);
+    }
+
+    // ==================== ADMIN ====================
+    function updateAdminStats() {
+        const users = JSON.parse(localStorage.getItem('ts_users') || '[]');
+        animateValue(document.getElementById('admin-total-users'), 0, users.length, 800);
+        const active = users.filter(u => u.streak > 0).length;
+        animateValue(document.getElementById('admin-active-streaks'), 0, active, 800);
+    }
+
+    function animateValue(el, start, end, duration) {
+        const s = performance.now();
+        function update(now) {
+            const p = Math.min((now - s) / duration, 1);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(start + (end - start) * eased);
+            if (p < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+    }
+
+    // ==================== SUBJECTS & QUIZ ====================
+    function renderSubjects() {
+        const grid = document.getElementById('subjects-grid');
+        grid.innerHTML = subjects.map(sub => `
+            <div class="card tilt-card relative p-6 cursor-pointer interactive" onclick="selectSubject('${sub.id}', '${sub.name}', '${sub.icon}')" style="border-color: var(--border);">
+                <div class="subject-glow" style="background: linear-gradient(135deg, ${sub.color}22, transparent 60%);"></div>
+                <div class="tilt-inner">
+                    <div class="text-4xl mb-4">${sub.icon}</div>
+                    <h3 class="text-xl font-semibold mb-2">${sub.name}</h3>
+                    <p class="text-sm text-[#6b6b7a] mb-4">30 questions across 3 difficulty levels</p>
+                    <div class="flex gap-2"><span class="badge badge-beginner text-xs">Beginner</span><span class="badge badge-intermediate text-xs">Mid</span><span class="badge badge-advanced text-xs">Adv</span></div>
+                </div>
+            </div>
+        `).join('');
+        setTimeout(initTiltCards, 50);
+    }
+
+    function selectSubject(id, name, icon) {
+        SoundEngine.click();
+        currentSubject = id;
+        document.getElementById('selected-subject-name').textContent = name;
+        document.getElementById('subject-icon-display').textContent = icon;
+        showPage('page-subject-quiz');
+    }
+
+    function startQuiz(level) {
+        SoundEngine.click();
+        currentLevel = level;
+        currentQIndex = 0;
+        userAnswers = [];
+        answeredCurrent = false;
+        isTransitioning = false;
+
+        const allQs = questionsDB[currentSubject][level] || [];
+        quizQuestions = [...allQs].sort(() => 0.5 - Math.random()).slice(0, 10);
+
+        document.getElementById('quiz-subject').textContent = document.getElementById('selected-subject-name').textContent;
+        const levelEl = document.getElementById('quiz-level');
+        levelEl.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+        levelEl.className = `badge badge-${level}`;
+        document.getElementById('total-questions').textContent = quizQuestions.length;
+        quizStartTime = Date.now();
+
+        showPage('page-quiz');
+        setTimeout(() => {
+            renderQuestion();
+            resetTimer();
+        }, 100);
+    }
+
+    function renderQuestion() {
+        answeredCurrent = false;
+        isTransitioning = false;
+        const q = quizQuestions[currentQIndex];
+        const questionCard = document.getElementById('question-card');
+        const optsDiv = document.getElementById('quiz-options');
+
+        // Animate question card
+        questionCard.classList.remove('question-enter');
+        void questionCard.offsetHeight;
+        questionCard.classList.add('question-enter');
+
+        document.getElementById('question-text').textContent = q.q;
+        document.getElementById('current-question').textContent = currentQIndex + 1;
+        document.getElementById('quiz-progress').style.width = `${((currentQIndex + 1) / quizQuestions.length) * 100}%`;
+
+        const keys = ['A', 'B', 'C', 'D'];
+        optsDiv.innerHTML = q.options.map((opt, i) => `
+            <button class="quiz-option interactive" onclick="selectOption(${i})" style="animation: staggerIn 0.3s ${i * 0.06}s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0;">
+                <span class="font-mono mr-3 text-[#6b6b7a]"><span class="key-hint mr-2">${keys[i]}</span>${keys[i]}.</span> ${opt}
+            </button>
+        `).join('');
+
+        document.getElementById('btn-prev').disabled = currentQIndex === 0;
+        document.getElementById('btn-next').innerHTML = currentQIndex === quizQuestions.length - 1
+            ? 'Finish <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
+            : 'Next <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>';
+    }
+
+    function selectOption(idx) {
+        if (answeredCurrent || isTransitioning) return;
+        answeredCurrent = true;
+        isTransitioning = true;
+        stopTimer();
+
+        userAnswers[currentQIndex] = idx;
+        const q = quizQuestions[currentQIndex];
+        const options = document.querySelectorAll('.quiz-option');
+
+        options.forEach((opt, i) => {
+            opt.classList.add('disabled');
+            if (i === q.answer) opt.classList.add('correct');
+            if (i === idx && idx !== q.answer) opt.classList.add('wrong');
+        });
+
+        if (idx === q.answer) {
+            SoundEngine.correct();
+            // Brief glow on progress bar
+            document.getElementById('quiz-progress').style.boxShadow = '0 0 20px rgba(0, 212, 170, 0.5)';
+            setTimeout(() => document.getElementById('quiz-progress').style.boxShadow = '', 500);
+        } else {
+            SoundEngine.wrong();
+        }
+
+        // Auto-advance after feedback
+        setTimeout(() => {
+            if (currentQIndex < quizQuestions.length - 1) {
+                currentQIndex++;
+                renderQuestion();
+                resetTimer();
+            } else {
+                finishQuiz();
+            }
+        }, 1200);
+    }
+
+    function nextQuestion() {
+        if (isTransitioning) return;
+        if (!answeredCurrent) {
+            // Treat as skip (wrong)
+            userAnswers[currentQIndex] = -1;
+        }
+        if (currentQIndex < quizQuestions.length - 1) {
+            currentQIndex++;
+            renderQuestion();
+            resetTimer();
+        } else {
+            finishQuiz();
+        }
+    }
+
+    function prevQuestion() {
+        if (isTransitioning || currentQIndex === 0) return;
+        SoundEngine.click();
+        stopTimer();
+        currentQIndex--;
+        renderQuestion();
+        // Show previous selection if any
+        if (userAnswers[currentQIndex] !== undefined && userAnswers[currentQIndex] !== -1) {
+            const opts = document.querySelectorAll('.quiz-option');
+            opts[userAnswers[currentQIndex]]?.classList.add('selected');
+            answeredCurrent = true;
+        }
+    }
+
+    function finishQuiz() {
+        stopTimer();
+        SoundEngine.complete();
+        const elapsed = Math.floor((Date.now() - quizStartTime) / 1000);
+        let correct = 0;
+        quizQuestions.forEach((q, i) => { if (userAnswers[i] === q.answer) correct++; });
+        const percentage = Math.round((correct / quizQuestions.length) * 100);
+
+        // Update streak
+        if (currentUser?.role === 'student') {
+            currentUser.streak += 1;
+            updateSettings();
+        }
+
+        // Set results UI
+        const icon = document.getElementById('results-icon');
+        const title = document.getElementById('results-title');
+        const subtitle = document.getElementById('results-subtitle');
+
+        if (percentage >= 80) {
+            icon.style.background = 'rgba(46,213,115,0.15)';
+            icon.textContent = '🏆';
+            title.textContent = 'Outstanding!';
+            subtitle.textContent = 'You clearly know your stuff';
+        } else if (percentage >= 50) {
+            icon.style.background = 'rgba(255,165,2,0.15)';
+            icon.textContent = '💪';
+            title.textContent = 'Good Effort!';
+            subtitle.textContent = 'Keep practicing to improve';
+        } else {
+            icon.style.background = 'rgba(255,71,87,0.15)';
+            icon.textContent = '📚';
+            title.textContent = 'Keep Learning!';
+            subtitle.textContent = 'Review the topics and try again';
+        }
+
+        document.getElementById('new-streak').textContent = currentUser?.streak || 0;
+
+        showPage('page-results');
+
+        // Animate score counters
+        setTimeout(() => {
+            animateValue(document.getElementById('result-score').parentElement?.querySelector('.stat-glow') || document.getElementById('result-score'), 0, correct, 1000, val => `${val}/${quizQuestions.length}`);
+            animateValue(document.getElementById('result-percentage'), 0, percentage, 1000, val => `${val}%`);
+            const mins = Math.floor(elapsed / 60);
+            const secs = elapsed % 60;
+            document.getElementById('result-time').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+        }, 300);
+
+        // Confetti for good scores
+        if (percentage >= 70) setTimeout(() => Confetti.launch(percentage >= 90 ? 200 : 100), 600);
+    }
+
+    function animateValue(el, start, end, duration, formatter) {
+        if (!el) return;
+        const s = performance.now();
+        function update(now) {
+            const p = Math.min((now - s) / duration, 1);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const val = Math.round(start + (end - start) * eased);
+            el.textContent = formatter ? formatter(val) : val;
+            if (p < 1) requestAnimationFrame(update);
+        }
+        requestAnimationFrame(update);
+    }
+
+    function retakeQuiz() {
+        SoundEngine.click();
+        startQuiz(currentLevel);
+    }
+
+    // ==================== EXIT MODAL ====================
+    function openExitModal() {
+        SoundEngine.click();
+        document.getElementById('exit-modal').classList.add('active');
+    }
+    function closeExitModal() {
+        SoundEngine.click();
+        document.getElementById('exit-modal').classList.remove('active');
+    }
+    function confirmExitQuiz() {
+        closeExitModal();
+        stopTimer();
+        SoundEngine.timeout();
+        showPage('page-user-dashboard');
+    }
+
+    // ==================== TIMER ====================
+    function resetTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 15;
+        answeredCurrent = false;
+        isTransitioning = false;
+        updateTimerUI();
+        document.getElementById('timer-container').classList.remove('timer-danger');
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerUI();
+            if (timeLeft <= 5 && timeLeft > 0) {
+                document.getElementById('timer-container').classList.add('timer-danger');
+                SoundEngine.tick();
+            }
+            if (timeLeft <= 0) {
+                SoundEngine.timeout();
+                // Auto-skip as wrong
+                if (!answeredCurrent) {
+                    answeredCurrent = true;
+                    isTransitioning = true;
+                    userAnswers[currentQIndex] = -1;
+                    // Show correct answer
+                    const q = quizQuestions[currentQIndex];
+                    document.querySelectorAll('.quiz-option').forEach((opt, i) => {
+                        opt.classList.add('disabled');
+                        if (i === q.answer) opt.classList.add('correct');
+                    });
+                    setTimeout(() => {
+                        if (currentQIndex < quizQuestions.length - 1) {
+                            currentQIndex++;
+                            renderQuestion();
+                            resetTimer();
+                        } else {
+                            finishQuiz();
+                        }
+                    }, 1000);
+                }
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    function updateTimerUI() {
+        document.getElementById('timer-text').textContent = timeLeft;
+        const circle = document.getElementById('timer-circle');
+        const offset = 176 - (timeLeft / 15) * 176;
+        circle.style.strokeDashoffset = offset;
+        circle.style.stroke = timeLeft <= 5 ? '#ff4757' : '#00d4aa';
+    }
+    </script>
+</body>
+</html>
